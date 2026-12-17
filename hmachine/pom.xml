@@ -45,7 +45,11 @@
 		    <artifactId>snowmelting</artifactId>
 		    <version>0.9.3</version>
 		</dependency>
-		
+		<dependency>
+		    <groupId>org.geoframe</groupId>
+		    <artifactId>erm</artifactId>
+		    <version>1.2.0-SNAPSHOT</version>
+		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
