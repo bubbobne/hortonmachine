@@ -6,10 +6,10 @@ import org.hortonmachine.gears.libs.modules.HMConstants;
 import org.hortonmachine.gears.libs.modules.HMModel;
 import org.hortonmachine.hmachine.geoframe.io.GeoframeEnvDatabaseIterator;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameSimpleTable;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema.BasinDataField;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.EnvironmentalVariableType;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.TimeResolution;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.EnvironmentalVariableType;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.TimeResolution;
 import org.hortonmachine.hmachine.geoframe.utils.IWaterBudgetSimulationRunner;
 import org.hortonmachine.hmachine.geoframe.utils.PrestleyETAtCentroid;
 
@@ -89,7 +89,7 @@ public class ErmPrestleyEt extends HMModel {
 			if (doOverwrite) {
 				db.executeInsertUpdateDeleteSql("DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
 						BasinDataField.VAR_ID.columnName() + " = "
-						+ VarSchema.EnvironmentalVariableType.EVAPOTRANSPIRATION.getId());
+						+ VariableSchema.EnvironmentalVariableType.EVAPOTRANSPIRATION.getId());
 			}
 
 			var temperatureReader = new GeoframeEnvDatabaseIterator();
@@ -125,11 +125,10 @@ public class ErmPrestleyEt extends HMModel {
 	}
 
 	public static void main(String[] args) throws Exception {
-		String workspacePath = "/home/hydrologis/development/hm_models_testdata/geoframe/newage/noce/workspace/";
 		ErmPrestleyEt ept = new ErmPrestleyEt();
-		ept.inGpkg = workspacePath + "outputs/geoframe_data.gpkg";
-		ept.pStartTimestamp = ErmCommonData.START_TIMESTAMP;
-		ept.pEndTimestamp = ErmCommonData.END_TIMESTAMP;
+		ept.inGpkg =  "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/basin_km9.gpkg";
+		ept.pStartTimestamp = "2000-01-01 01:00";
+		ept.pEndTimestamp = "2024-08-01 01:00";
 		ept.doOverwrite = true;
 		ept.process();
 	}

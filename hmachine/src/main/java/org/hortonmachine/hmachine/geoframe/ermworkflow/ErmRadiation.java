@@ -9,10 +9,10 @@ import org.hortonmachine.gears.libs.modules.HMRaster;
 import org.hortonmachine.gears.modules.r.transformer.OmsRasterResolutionResampler;
 import org.hortonmachine.hmachine.geoframe.io.GeoframeEnvDatabaseIterator;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameSimpleTable;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema.BasinDataField;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.EnvironmentalVariableType;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.TimeResolution;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.EnvironmentalVariableType;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.TimeResolution;
 import org.hortonmachine.hmachine.geoframe.utils.IWaterBudgetSimulationRunner;
 import org.hortonmachine.hmachine.geoframe.utils.RadiationAtCentroid;
 
@@ -67,7 +67,12 @@ public class ErmRadiation extends HMModel {
 	@UI(HMConstants.FILEIN_UI_HINT_RASTER)
 	@In
 	public String inDtm;
-
+	
+	@Description("Input sky view.")
+	@UI(HMConstants.FILEIN_UI_HINT_RASTER)
+	@In
+	public String inSkyView;
+	
 	@Description("The GeoFrame database, with the interpolated temperatures.")
 	@UI(HMConstants.FILEIN_UI_HINT_GPKG)
 	@In
@@ -117,11 +122,15 @@ public class ErmRadiation extends HMModel {
 			if (doOverwrite) {
 				db.executeInsertUpdateDeleteSql("DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
 						BasinDataField.VAR_ID.columnName() + " = "
-						+ VarSchema.EnvironmentalVariableType.RADIATION.getId());
+						+ VariableSchema.EnvironmentalVariableType.RADIATION.getId());
 			}
 			
-			var dtm = getRaster(p.basinPit);
-			var skyview = getRaster(p.basinSkyview);
+			
+
+			var dtm = getRaster(inDtm);
+			var skyview = getRaster(inSkyView);
+			
+			
 			if (downscaleFactor > 1) {
 				dtm = downscaleRaster(dtm, downscaleFactor);
 				skyview = downscaleRaster(skyview, downscaleFactor);
@@ -167,12 +176,12 @@ public class ErmRadiation extends HMModel {
 	public static void main(String[] args) throws Exception {
 		String workspacePath = "/home/hydrologis/development/hm_models_testdata/geoframe/newage/noce/workspace/";
 		ErmRadiation er = new ErmRadiation();
-		er.inDtm = workspacePath + "dtm.tif";
-		er.inGpkg = workspacePath + "outputs/geoframe_data.gpkg";
-		er.pStartTimestamp = ErmCommonData.START_TIMESTAMP;
-		er.pEndTimestamp = ErmCommonData.END_TIMESTAMP;
+		er.inDtm ="/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/Trentino/Noce/dtm_50m.tif";
+		er.inGpkg = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/basin_km9.gpkg";
+		er.pStartTimestamp = "2000-01-01 01:00";
+		er.pEndTimestamp = "2024-08-31 23:00";
 		er.doOverwrite = true;
-		er.downscaleFactor = 8;
+		er.downscaleFactor = 100;
 		er.process();
 	}
 
