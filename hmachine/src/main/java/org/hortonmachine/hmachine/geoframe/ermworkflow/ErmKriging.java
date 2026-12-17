@@ -10,8 +10,10 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameSimpleTabl
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema.BasinDataField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema.Station;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema;
 import org.hortonmachine.hmachine.geoframe.utils.KrigingAtCentroid;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.IKrigingOutputValidator;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.VariableRangeValidators;
 
 import oms3.annotations.Author;
 import oms3.annotations.Description;
@@ -49,38 +51,76 @@ public class ErmKriging extends HMModel {
 	@In
 	public boolean doDeleteExistingData = false;
 
+	@Description("Time resolution of the station data (HOURLY or DAILY), selects the validator ranges.")
+	@In
+	public String pTimeResolution = "HOURLY";
+
+	private ASpatialDb db;
+	private int maxId;
+
 	@Execute
 	public void process() throws Exception {
-		try (ASpatialDb db = EDb.GEOPACKAGE.getSpatialDb();) {
+		try {
+			db = EDb.GEOPACKAGE.getSpatialDb();
 			db.open(inGpkg);
-			int maxId = db.getLong("select max(" + Station.ID.columnName() + ") from " + //
+			maxId = db.getLong("select max(" + Station.ID.columnName() + ") from " + //
 					GeoFrameGeoTable.HYDRO_METEO_STATION.tableName() + " WHERE " + //
 					Station.TYPE.columnName() + " = '" + StationSchema.StationType.METEO + "'").intValue();
 
-			pm.message("Processing temperature data...");
-			int type = 4;
-			int typeId = VarSchema.EnvironmentalVariableType.TEMPERATURE.getId();
-			if (doDeleteExistingData && db.hasTable(GeoFrameSimpleTable.BASINDATA.getSchema().getSQLName())) {
-				db.executeInsertUpdateDeleteSql(
-						"DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
-								BasinDataField.VAR_ID.columnName() + " = " + typeId);
-			}
-			processKriging(db, maxId, type, typeId, false);
+			processTemperature();
+			processPrecipitation();
 
-			pm.message("Processing precipitation data...");
-			type = 2; // TODO is this the same as below?
-			typeId = VarSchema.EnvironmentalVariableType.PRECIPITATION.getId();
-			if (doDeleteExistingData && db.hasTable(GeoFrameSimpleTable.BASINDATA.getSchema().getSQLName())) {
-				db.executeInsertUpdateDeleteSql(
-						"DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
-								BasinDataField.VAR_ID.columnName() + " = " + typeId);
-			}
-			processKriging(db, maxId, type, typeId, true);
-
+		} catch (Exception e) {
+			// TODO: handle exception
 		}
 	}
 
-	private void processKriging(ASpatialDb db, int maxId, int type, int typeId, boolean boundToZero) throws Exception {
+	public void initDb() {
+		try {
+			if (db == null) {
+				db = EDb.GEOPACKAGE.getSpatialDb();
+				db.open(inGpkg);
+				maxId = db.getLong("select max(" + Station.ID.columnName() + ") from " + //
+						GeoFrameGeoTable.HYDRO_METEO_STATION.tableName() + " WHERE " + //
+						Station.TYPE.columnName() + " = '" + StationSchema.StationType.METEO + "'").intValue();
+			}
+
+		} catch (Exception e) {
+			// TODO: handle exception
+		}
+	}
+
+	public void processTemperature() throws Exception {
+
+		pm.message("Processing temperature data...");
+		int type = 4;
+		int typeId = VariableSchema.EnvironmentalVariableType.TEMPERATURE.getId();
+		if (doDeleteExistingData && db.hasTable(GeoFrameSimpleTable.BASINDATA.getSchema().getSQLName())) {
+			db.executeInsertUpdateDeleteSql("DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
+					BasinDataField.VAR_ID.columnName() + " = " + typeId);
+		}
+		processKriging(db, maxId, type, typeId, false, validatorFor(VariableSchema.EnvironmentalVariableType.TEMPERATURE));
+
+	}
+
+	public void processPrecipitation() throws Exception {
+		pm.message("Processing precipitation data...");
+		int type = 2; // TODO is this the same as below?
+		int typeId = VariableSchema.EnvironmentalVariableType.PRECIPITATION.getId();
+		if (doDeleteExistingData && db.hasTable(GeoFrameSimpleTable.BASINDATA.getSchema().getSQLName())) {
+			db.executeInsertUpdateDeleteSql("DELETE FROM " + GeoFrameSimpleTable.BASINDATA.tableName() + " WHERE " + //
+					BasinDataField.VAR_ID.columnName() + " = " + typeId);
+		}
+		processKriging(db, maxId, type, typeId, true, validatorFor(VariableSchema.EnvironmentalVariableType.PRECIPITATION));
+
+	}
+
+	private IKrigingOutputValidator validatorFor(VariableSchema.EnvironmentalVariableType type) {
+		return VariableRangeValidators.forVariable(type, VariableSchema.TimeResolution.valueOf(pTimeResolution));
+	}
+
+	private void processKriging(ASpatialDb db, int maxId, int type, int typeId, boolean boundToZero,
+			IKrigingOutputValidator validator) throws Exception {
 		var valueReader = new GeoframeEnvDatabaseIterator();
 		valueReader.db = db;
 		valueReader.pParameterId = type; // temperature
@@ -89,7 +129,6 @@ public class ErmKriging extends HMModel {
 		valueReader.doRawData = true;
 		valueReader.pMaxId = maxId;
 		valueReader.preCacheData();
-		
 
 		var krigingInterpolator = new KrigingAtCentroid();
 		krigingInterpolator.inGeoframeDBPath = inGpkg;
@@ -97,16 +136,20 @@ public class ErmKriging extends HMModel {
 		krigingInterpolator.variableReader = valueReader;
 		krigingInterpolator.cutoffDivide = 10;
 		krigingInterpolator.boundToZero = boundToZero;
+		krigingInterpolator.valueChecker = validator;
+		krigingInterpolator.doDetrended=true;
+
 		krigingInterpolator.init();
 		krigingInterpolator.process();
 	}
 
 	public static void main(String[] args) throws Exception {
 		ErmKriging ek = new ErmKriging();
-		ek.inGpkg = "/home/hydrologis/development/hm_models_testdata/geoframe/newage/noce/workspace/outputs/geoframe_data.gpkg";
-		ek.pStartTimestamp = ErmCommonData.START_TIMESTAMP;
-		ek.pEndTimestamp = ErmCommonData.END_TIMESTAMP;
-		ek.doDeleteExistingData = true;
+		ek.inGpkg = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/basin_km9.gpkg";
+		ek.pStartTimestamp = "2008-09-01 01:00";
+		ek.pEndTimestamp = "2024-06-01 01:00";
+		;
+		ek.doDeleteExistingData = false;
 		ek.process();
 	}
 

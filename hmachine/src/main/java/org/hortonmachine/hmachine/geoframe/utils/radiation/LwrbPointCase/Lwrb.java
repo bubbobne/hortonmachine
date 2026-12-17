@@ -73,6 +73,7 @@ public class Lwrb extends HMModel {
 	public HashMap<Integer, double[]> inSoilTempratureValuesHM;
 
 	@Description("Reference humidity")
+
 	//TODO check, I set 60 because it should be relative humidity in a range form 0 to 100 as later it's divided by 100. I suppose R stay for Rference not relative
 	private static final double pRH = 60;
 

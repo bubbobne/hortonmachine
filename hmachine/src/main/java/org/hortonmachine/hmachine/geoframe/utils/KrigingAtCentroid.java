@@ -36,7 +36,9 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.Sta
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema.StationType;
 import org.hortonmachine.hmachine.modules.statistics.kriging.pointcase.KrigingPointCase;
 import org.hortonmachine.hmachine.modules.statistics.kriging.primarylocation.StationsSelection;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.IKrigingOutputValidator;
 import org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoretical.SingleStepVariogramEvaluator;
+import org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoretical.VariogramParameters;
 
 import oms3.annotations.Author;
 import oms3.annotations.Description;
@@ -97,6 +99,10 @@ public class KrigingAtCentroid extends HMModel {
 	@In
 	public double cutoffInput = 0.0;
 
+	@Description("Specified value chcekcer")
+	@In
+	public IKrigingOutputValidator valueChecker = null;
+
 	public boolean doOverWrite = false;
 
 	public boolean boundToZero = false;
@@ -121,7 +127,13 @@ public class KrigingAtCentroid extends HMModel {
 				String sql = GeoFrameSimpleTable.BASINDATA.getSchema().createTableSql();
 				inGeoframeDb.executeInsertUpdateDeleteSql(sql);
 			}
+			// make sure the output table exists
+			if (!inGeoframeDb.hasTable(GeoFrameSimpleTable.VARIOGRAM.getSchema().getSQLName())) {
+				String sql = GeoFrameSimpleTable.VARIOGRAM.getSchema().createTableSql();
+				inGeoframeDb.executeInsertUpdateDeleteSql(sql);
+			}
 		} catch (Exception e) {
+			System.out.println(e.getMessage());
 		}
 	}
 
@@ -142,7 +154,7 @@ public class KrigingAtCentroid extends HMModel {
 		stations.pm = new DummyProgressMonitor();
 
 		int[] ids = TableUtils.getIntIdArray(inGeoframeDb, GeoFrameGeoTable.HYDRO_METEO_STATION.tableName(),
-				StationSchema.Station.ID.columnName()," where type='" + StationType.METEO + "'");
+				StationSchema.Station.ID.columnName(), " where type='" + StationType.METEO + "' AND active='true'");
 		if (variableReader.isPreCachingMode()) {
 			double[] variableData = variableReader.getCached(timestepIndex);
 			long timestep = variableReader.getCachedTimestamp(timestepIndex);
@@ -154,7 +166,7 @@ public class KrigingAtCentroid extends HMModel {
 				timestepIndex++;
 				variableData = variableReader.getCached(timestepIndex);
 				timestep = variableReader.getCachedTimestamp(timestepIndex);
-				
+
 				pm.worked(1);
 			}
 			pm.done();
@@ -178,6 +190,37 @@ public class KrigingAtCentroid extends HMModel {
 		var variogram = SingleStepVariogramEvaluator.createVariogram(stations, h, doDetrended, doIncludeZero,
 				doLogarithmic, variogramType, cutoffDivide, cutoffInput);
 
+		try {
+			String insertSql = GeoFrameSimpleTable.VARIOGRAM.getSchema().buildInsertAll();
+
+			inGeoframeDb.execOnConnection(conn -> {
+				boolean autoCommit = conn.getAutoCommit();
+				conn.setAutoCommit(false);
+				try (IHMPreparedStatement pStmt = conn.prepareStatement(insertSql)) {
+					pStmt.setLong(1, currentT);
+					pStmt.setLong(2, inVariableType);
+
+					var variogramParameters = VariogramParameters.Builder.getBuilderFromHM(variogram).build();
+					pStmt.setString(3, variogramParameters.getModelName());
+					pStmt.setInt(4, (int) variogram.get(5)[0]);
+					pStmt.setDouble(5, variogramParameters.getNugget());
+					pStmt.setDouble(6, variogramParameters.getSill());
+					pStmt.setDouble(7, variogramParameters.getRange());
+					pStmt.setBoolean(8, variogramParameters.getIsLocal());
+					pStmt.setBoolean(9, variogramParameters.getIsTrend());
+					pStmt.setDouble(10, variogramParameters.getIntercept());
+					pStmt.setDouble(11, variogramParameters.getSlope());
+					pStmt.addBatch();
+					pStmt.executeBatch();
+					conn.commit();
+					conn.setAutoCommit(autoCommit);
+				}
+				return null;
+			});
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+
 		KrigingPointCase kriging = new KrigingPointCase();
 		SimpleFeatureCollection inBasinsFC = SpatialDbsImportUtils.tableToFeatureFCollection(inGeoframeDb,
 				GeoFrameGeoTable.BASIN.getSchema().getSQLName(), -1, -1, null, null);
@@ -193,10 +236,20 @@ public class KrigingAtCentroid extends HMModel {
 		kriging.doIncludeZero = doIncludeZero;
 		kriging.boundedToZero = boundToZero;
 		kriging.parallelComputation = true;
+		kriging.valueChecker = valueChecker;
 
 		kriging.inData = h;
 		kriging.inTheoreticalVariogram = variogram;
 		kriging.execute();
+		if (!kriging.getFallbackCounts().isEmpty()) {
+			pm.message("[kriging] " + GeoframeEnvDatabaseIterator.ts2str(currentT) + " var " + inVariableType
+					+ ": kriging not used, nearest station value (reason=basins) " + kriging.getFallbackCounts());
+			pm.message("[kriging]   variogram " + VariogramParameters.Builder.getBuilderFromHM(variogram).build());
+			pm.message("[kriging]   stations(id=value) " + validStationValues(h));
+			for (String detail : kriging.getOutOfRangeDetails()) {
+				pm.message("[kriging]   basin " + detail.substring("point ".length()));
+			}
+		}
 
 		try {
 			String insertSql = GeoFrameSimpleTable.BASINDATA.getSchema().buildInsertAll();
@@ -225,6 +278,15 @@ public class KrigingAtCentroid extends HMModel {
 			e.printStackTrace();
 		}
 
+	}
+
+	/** The stations with a valid value at this time step, sorted by id. */
+	private static String validStationValues(HashMap<Integer, double[]> h) {
+		StringBuilder sb = new StringBuilder("[");
+		h.entrySet().stream().filter(e -> e.getValue() != null && !HMConstants.isNovalue(e.getValue()[0]))
+				.sorted(Map.Entry.comparingByKey()).forEach(e -> sb.append(sb.length() > 1 ? ", " : "")
+						.append(e.getKey()).append('=').append(e.getValue()[0]));
+		return sb.append(']').toString();
 	}
 
 	private void check() {

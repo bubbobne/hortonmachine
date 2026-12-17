@@ -27,7 +27,7 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.Bas
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema.StationDataField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.EnvironmentalVariableType;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.EnvironmentalVariableType;
 import org.jfree.chart.ChartPanel;
 import org.locationtech.jts.geom.Geometry;
 
@@ -39,6 +39,9 @@ public interface IWaterBudgetSimulationRunner {
 
 	/**
 	 * Configure the runner with the necessary parameters.
+	 * 
+	 * I added this only in case to write always in the same table (working in real
+	 * time)
 	 * 
 	 * @param timeStepMinutes        the minutes corresponding to the time step
 	 *                               used.
@@ -56,13 +59,54 @@ public interface IWaterBudgetSimulationRunner {
 	 * @param pm                     progress monitor for messages and progress
 	 *                               tracking.
 	 */
+	default void configure(int timeStepMinutes, int maxBasinId, TopologyNode rootNode, double[] basinAreas,
+			boolean doParallel, boolean doTopologicallyOrdered, boolean writeState, ADb outputDb,
+			IHMProgressMonitor pm) {
+		configure(timeStepMinutes, maxBasinId, rootNode, basinAreas, doParallel, doTopologicallyOrdered, writeState,
+				outputDb, pm, null, null);
+	}
+
+	/**
+	 * <<<<<<< HEAD Same as
+	 * {@link #configure(int, int, TopologyNode, double[], boolean, boolean, boolean, ADb, IHMProgressMonitor)},
+	 * additionally pinning the discharge/state output table names instead of
+	 * letting them default to a new per-run timestamped table - needed to append to
+	 * the same table across runs (e.g. a daily realtime job resuming from the last
+	 * simulated step).
+	 *
+	 * @param dischargeTableName fixed discharge table name, or {@code null} for the
+	 *                           default per-run timestamped table
+	 * @param stateTableName     fixed state table name, or {@code null} for the
+	 *                           default per-run timestamped table (only used when
+	 *                           {@code writeState} is {@code true}) ======= Similar
+	 *                           to
+	 *                           {@link #configure(int, int, TopologyNode, double[], boolean, boolean, boolean, ADb, IHMProgressMonitor)},
+	 *                           additionally pinning the discharge/state output
+	 *                           table names instead of letting them default to a
+	 *                           new per-run timestamped table - needed to append to
+	 *                           the same table across runs (e.g. a daily realtime
+	 *                           job resuming from the last simulated step).
+	 *
+	 * @param dischargeTableName fixed discharge table name, or {@code null} for the
+	 *                           default per-run timestamped table
+	 * @param stateTableName     fixed state table name, or {@code null} for the
+	 *                           default per-run timestamped table (only used when
+	 *                           {@code writeState} is {@code true}) >>>>>>>
+	 *                           realtime-simulation
+	 */
 	void configure(int timeStepMinutes, int maxBasinId, TopologyNode rootNode, double[] basinAreas, boolean doParallel,
-			boolean doTopologicallyOrdered, boolean writeState, ADb outputDb, IHMProgressMonitor pm);
+			boolean doTopologicallyOrdered, boolean writeState, ADb outputDb, IHMProgressMonitor pm,
+			String dischargeTableName, String stateTableName);
 
 	/**
 	 * Executes a water budget simulation for the given time interval and model
-	 * parameters.
+	 * parameters, starting from the default zero/NaN initial conditions (see
+	 * {@link WaterBudgetInitialConditions#zero}). <<<<<<< HEAD =======
+	 * 
+	 * I added this only in case to not use initial condition >>>>>>>
+	 * realtime-simulation
 	 *
+	 * 
 	 * @param wbParams      all paramters required by the water budget model.
 	 * @param lai           Leaf Area Index used by the canopy model.
 	 * @param precipReader  Iterator providing precipitation input data.
@@ -74,39 +118,64 @@ public interface IWaterBudgetSimulationRunner {
 	 *         time.
 	 * @throws Exception
 	 */
-	double[] run(WaterBudgetParameters wbParams, double lai, GeoframeEnvDatabaseIterator precipReader,
+	default double[] run(WaterBudgetParameters wbParams, double lai, GeoframeEnvDatabaseIterator precipReader,
 			GeoframeEnvDatabaseIterator tempReader, GeoframeEnvDatabaseIterator etpReader, String iterationInfo)
-			throws Exception;
+			throws Exception {
+		return run(wbParams, lai, precipReader, tempReader, etpReader, iterationInfo, null);
+	}
 
 	/**
-	 * Get the observed discharge values for the given node and time interval 
-	 * to be used for the calibration. The passed node has to have a station assigned to it, 
-	 * otherwise an exception is thrown.
-	 * 
-	 * @param envDb
-	 * @param observationsNode the node for which the observed discharge values are requested. It must have a station assigned to it.
-	 * @param fromTS
-	 * @param toTS
-	 * @return an array of observed discharge values for the given node and time interval.
+	 * Executes a water budget simulation for the given time interval and model
+	 * parameters, optionally resuming from a previously persisted state instead of
+	 * the default zero/NaN initial conditions.
+	 *
+	 * @param wbParams          all paramters required by the water budget model.
+	 * @param lai               Leaf Area Index used by the canopy model.
+	 * @param precipReader      Iterator providing precipitation input data.
+	 * @param tempReader        Iterator providing temperature input data.
+	 * @param etpReader         Iterator providing evapotranspiration input data.
+	 * @param iterationInfo     String containing information about the current
+	 *                          iteration (for logging purposes).
+	 * @param initialConditions the state to resume the simulation from, or
+	 *                          {@code null} to use the default zero/NaN initial
+	 *                          conditions (e.g. a cold-start/calibration run).
+	 * @return Array containing the simulated discharge values at the root node over
+	 *         time.
 	 * @throws Exception
 	 */
-	static double[] getObservedDischarge(ADb envDb, TopologyNode observationsNode, String fromTS, String toTS) throws Exception {
+	double[] run(WaterBudgetParameters wbParams, double lai, GeoframeEnvDatabaseIterator precipReader,
+			GeoframeEnvDatabaseIterator tempReader, GeoframeEnvDatabaseIterator etpReader, String iterationInfo,
+			WaterBudgetInitialConditions initialConditions) throws Exception;
+
+	/**
+	 * Get the observed discharge values for the given node and time interval to be
+	 * used for the calibration. The passed node has to have a station assigned to
+	 * it, otherwise an exception is thrown.
+	 * 
+	 * @param envDb
+	 * @param observationsNode the node for which the observed discharge values are
+	 *                         requested. It must have a station assigned to it.
+	 * @param fromTS
+	 * @param toTS
+	 * @return an array of observed discharge values for the given node and time
+	 *         interval.
+	 * @throws Exception
+	 */
+	static double[] getObservedDischarge(ADb envDb, TopologyNode observationsNode, String fromTS, String toTS)
+			throws Exception {
 		int id = EnvironmentalVariableType.DISCHARGE.getId();
 		long from = GeoframeEnvDatabaseIterator.str2ts(fromTS);
 		long to = GeoframeEnvDatabaseIterator.str2ts(toTS);
 		int basinId = observationsNode.basinId;
-		
+
 		String ts = StationDataSchema.StationDataField.TS.columnName();
-		String sql = "select " + ts + ", " + StationDataSchema.StationDataField.VALUE.columnName() 
-				+ " from " + GeoFrameSimpleTable.STATIONDATA.tableName()
-				+ " sd join " + GeoFrameGeoTable.HYDRO_METEO_STATION.tableName()
-				+ " st on sd." + StationDataSchema.StationDataField.STATION_ID.columnName() 
-				+ "=st." +  StationSchema.Station.ID.columnName()
-				+ " where "
-				+ StationDataField.VAR_ID.columnName() + " = " + id 
-				+ " and st." + StationSchema.Station.BASIN_ID.columnName() + " = " + basinId
-				+ " and sd." + ts + " >= " + from + " and sd." + ts + " <= " + to
-				+ " order by " + ts + " asc";
+		String sql = "select " + ts + ", " + StationDataSchema.StationDataField.VALUE.columnName() + " from "
+				+ GeoFrameSimpleTable.STATIONDATA.tableName() + " sd join "
+				+ GeoFrameGeoTable.HYDRO_METEO_STATION.tableName() + " st on sd."
+				+ StationDataSchema.StationDataField.STATION_ID.columnName() + "=st."
+				+ StationSchema.Station.ID.columnName() + " where " + StationDataField.VAR_ID.columnName() + " = " + id
+				+ " and st." + StationSchema.Station.BASIN_ID.columnName() + " = " + basinId + " and sd." + ts + " >= "
+				+ from + " and sd." + ts + " <= " + to + " order by " + ts + " asc";
 		QueryResult qr = envDb.getTableRecordsMapFromRawSql(sql, -1);
 		DynamicDoubleArray dda = new DynamicDoubleArray(10000, 10000);
 		int valueIndex = qr.names.indexOf("value");

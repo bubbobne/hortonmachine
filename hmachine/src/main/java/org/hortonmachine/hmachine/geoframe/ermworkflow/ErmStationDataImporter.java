@@ -7,8 +7,8 @@ import org.hortonmachine.gears.libs.modules.HMConstants;
 import org.hortonmachine.gears.libs.modules.HMModel;
 import org.hortonmachine.hmachine.geoframe.io.database.importer.GeoframeRawDataImporter;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema.StationType;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.EnvironmentalVariableType;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VarSchema.TimeResolution;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.EnvironmentalVariableType;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.TimeResolution;
 
 import oms3.annotations.Author;
 import oms3.annotations.Description;
@@ -56,6 +56,13 @@ public class ErmStationDataImporter extends HMModel {
 	@Description("Field of the meteo stations layer holding the station id, matching the ids of the CSV columns.")
 	@In
 	public String pMeteoIdField = "ID";
+	
+	@Description("Station id field in meteo csv files.")
+	@In
+	public String pActualIdField = "ID";
+	@Description("Station id field in meteo csv files.")
+	@In
+	public String pProvider = "ID";
 
 	@Description("CSV time series of the air temperatures of the meteo stations [°C].")
 	@UI(HMConstants.FILEIN_UI_HINT_CSV)
@@ -90,12 +97,16 @@ public class ErmStationDataImporter extends HMModel {
 		gfImporter.inStartDate = pStartTimestamp;
 		gfImporter.inEndDate = pEndTimestamp;
 		gfImporter.inElevationField = "z_dem";
+		gfImporter.inActualFieldId = "ACT_ID";
+		gfImporter.inProviderFieldId = "PROVIDER";
+
+
 		gfImporter.inIdField = pMeteoIdField;
 		gfImporter.timeResolution = TimeResolution.valueOf(pTimeResolution);
 		gfImporter.doOverWrite = true;
 
 		// import TEMPERATURE
-		if (Files.exists(Path.of(inTemperaturesCsv))) {
+		if (inTemperaturesCsv != null && Files.exists(Path.of(inTemperaturesCsv))) {
 			gfImporter.inMeasurementsPointFilePath = inMeteoStations;
 			gfImporter.inMeasurementDataFilePath = inTemperaturesCsv;
 			gfImporter.stationType = StationType.METEO;
@@ -105,7 +116,7 @@ public class ErmStationDataImporter extends HMModel {
 
 		// import the precipitation
 		gfImporter.doOverWrite = false;
-		if (Files.exists(Path.of(inPrecipitationCsv))) {
+		if (inPrecipitationCsv != null && Files.exists(Path.of(inPrecipitationCsv))) {
 			gfImporter.inMeasurementsPointFilePath = null;
 			gfImporter.inMeasurementDataFilePath = inPrecipitationCsv;
 			gfImporter.stationType = StationType.METEO;
@@ -113,32 +124,53 @@ public class ErmStationDataImporter extends HMModel {
 			gfImporter.process();
 		}
 
-		if (Files.exists(Path.of(inStreamGauges))) {
+		if (inStreamGaugesCsv != null && Files.exists(Path.of(inStreamGaugesCsv))) {
+			gfImporter.doOverWrite = false;
+
 			gfImporter.inMeasurementDataFilePath = inStreamGaugesCsv;
 			gfImporter.inMeasurementsPointFilePath = inStreamGauges;
-			gfImporter.inIdField = pStreamGaugesIdField;
+			gfImporter.inIdField = pStreamGaugesIdField;	
+			gfImporter.inElevationField = null;
 			gfImporter.stationType = StationType.STREAM_GAUGE;
 			gfImporter.inVariableType = EnvironmentalVariableType.DISCHARGE.getId();
 			gfImporter.process();
 		}
-		
-		
+
 	}
 
 	public static void main(String[] args) throws Exception {
-		String workspace = "/home/hydrologis/development/hm_models_testdata/geoframe/newage/noce/workspace/";
+		String workspace = "/home/andreisd/Desktop/geoframe_sito_API/data/";
 		ErmStationDataImporter ei = new ErmStationDataImporter();
-		ei.inGpkg = workspace + "outputs/geoframe_data.gpkg";
-		ei.pStartTimestamp = ErmCommonData.START_TIMESTAMP;
-		ei.pEndTimestamp = ErmCommonData.END_TIMESTAMP;
+		ei.inGpkg = workspace + "/basin_km9.gpkg";
+		ei.pStartTimestamp = "1990-01-01 01:00";
+		ei.pEndTimestamp = "2024-07-17 23:00";
 		ei.pTimeResolution = ErmCommonData.TIME_RESOLUTION;
-		ei.inMeteoStations = workspace + "stations_tot.shp";
-		ei.inTemperaturesCsv = workspace + "temperature_gf_2.csv";
-		ei.inPrecipitationCsv = workspace + "precipitation_gf.csv";
-		ei.inStreamGauges = workspace + "idrometri.shp";
-		ei.pStreamGaugesIdField = "idstazione";
-		ei.inStreamGaugesCsv = workspace + "Q_vermiglio_2000-2024.csv";
-		ei.process();
-	}
+//		ei.inMeteoStations = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/stations_tot.shp";
+//		ei.inTemperaturesCsv = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/"
+//				+ "temperature_kriging_ready.csv";
+//		ei.inPrecipitationCsv = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/meteo_data/"
+//				+ "precipitation_kriging_ready.csv";
+//
+//		ei.process();
 
+		
+		ei.pStartTimestamp = "2000-01-01 01:00";
+		ei.pEndTimestamp = "2024-12-31 23:00";
+		ei.pTimeResolution = ErmCommonData.TIME_RESOLUTION;
+		ei.inMeteoStations = null;
+		ei.inTemperaturesCsv = null;
+		ei.inPrecipitationCsv = null;
+
+		ei.inStreamGauges = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/project_grid/data/Trentino/Noce/idrometri_sgiustinacorto_pochi.shp";
+		ei.pStreamGaugesIdField = "idstazione";
+		ei.inStreamGaugesCsv = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/simulazioni/GU10-GRIDW/data/Q_vermiglio.csv";
+
+		//ei.process();
+
+		ei.inStreamGauges = null;
+		ei.pStreamGaugesIdField = "idstazione";
+		ei.inStreamGaugesCsv = "/home/andreisd/Documents/project/uni/ARTICOLO_KRIGING/simulazioni/GU10-GRIDW/data/Q_male.csv";
+		ei.process();
+
+	}
 }

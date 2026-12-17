@@ -4,6 +4,7 @@ import org.hortonmachine.gears.utils.optimizers.CostFunctions;
 import org.hortonmachine.gears.utils.optimizers.particleswarm.PSConfig;
 import org.hortonmachine.hmachine.geoframe.calibration.WaterBudgetCalibration;
 import org.hortonmachine.hmachine.geoframe.calibration.WaterBudgetCalibrationResult;
+import org.hortonmachine.hmachine.geoframe.utils.IWaterBudgetSimulationRunner;
 
 import oms3.annotations.Bibliography;
 import oms3.annotations.Author;
@@ -86,7 +87,7 @@ public class ErmCalibration extends ErmBase {
 			psConfig.c2 = pC2;
 			psConfig.w0 = pW0;
 			psConfig.decay = pDecay;
-
+			observedDischarge = IWaterBudgetSimulationRunner.getObservedDischarge(db, rootNode, inFromTimestamp, inToTimestamp);
 			WaterBudgetCalibrationResult psoCalibrationResult = WaterBudgetCalibration.psoCalibration(psConfig,
 					maxBasinId, basinAreas, rootNode, pTimeStepMinutes, observedDischarge, pCostFunction,
 					pCalibrationThreadCount, precipReader, tempReader, etpReader, runner, spinUpTimesteps, doWriteState,
@@ -104,7 +105,7 @@ public class ErmCalibration extends ErmBase {
 
 	public static void main(String[] args) throws Exception {
 		ErmCalibration cal = new ErmCalibration();
-		cal.inGeopackagePath = "/home/hydrologis/development/hm_models_testdata/geoframe/newage/noce/workspace/outputs/geoframe_data.gpkg";
+		cal.inGeopackagePath = "/home/andreisd/Desktop/geoframe_sito_API/data//basin_km9.gpkg";
 		cal.inFromTimestamp = ErmCommonData.START_TIMESTAMP + ":00";
 		cal.inToTimestamp = ErmCommonData.END_TIMESTAMP + ":00";
 		cal.pTimeStepMinutes = 60;
@@ -112,6 +113,7 @@ public class ErmCalibration extends ErmBase {
 		cal.pPsoIterations = 300;
 		cal.pParticlesNum = 20;
 		cal.doWriteState = false;
+		cal.outBasinId = 3207;
 		cal.process();
 	}
 }
