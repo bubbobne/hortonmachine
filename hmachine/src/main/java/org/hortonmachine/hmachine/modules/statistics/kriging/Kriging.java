@@ -19,13 +19,17 @@ package org.hortonmachine.hmachine.modules.statistics.kriging;
 import static org.hortonmachine.gears.libs.modules.HMConstants.isNovalue;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.math3.util.Pair;
 import org.geotools.data.simple.SimpleFeatureCollection;
@@ -42,6 +46,9 @@ import org.hortonmachine.hmachine.modules.statistics.kriging.linearsystemsolver.
 import org.hortonmachine.hmachine.modules.statistics.kriging.primarylocation.StationProcessor;
 import org.hortonmachine.hmachine.modules.statistics.kriging.primarylocation.StationsSelection;
 import org.hortonmachine.hmachine.modules.statistics.kriging.utilities.Utility;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.DoubleSupplierForValidator;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.IKrigingOutputValidator;
+import org.hortonmachine.hmachine.modules.statistics.kriging.validation.NearestStationSupplierValue;
 import org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoretical.TheoreticalVariogram;
 import org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoretical.VariogramParameters;
 import org.locationtech.jts.geom.Coordinate;
@@ -91,7 +98,7 @@ import oms3.annotations.UI;
 //@Status()
 //@License("General Public License Version 3 (GPLv3)")
 //@SuppressWarnings("nls")
-public abstract class Kriging  {
+public abstract class Kriging {
 
 	@Description("The .shp of the measurement point, containing the position of the stations.")
 	@In
@@ -160,7 +167,6 @@ public abstract class Kriging  {
 	@In
 	public boolean doLogarithmic = false;
 
-	
 	/** transform to log. */
 	@In
 	public boolean boundedToZero = false;
@@ -194,12 +200,23 @@ public abstract class Kriging  {
 	@In
 	public boolean parallelComputation = false;
 
+	public IKrigingOutputValidator valueChecker = null;
+
 	private VariogramParameters variogramParameters;
 
 	protected InterpolationDataProvider provider = null;
 
+	/** Below this number of stations the nearest station value is used. */
+	public static final int MIN_STATIONS_FOR_KRIGING = 3;
+
+	private final Map<String, Integer> fallbackCounts = new ConcurrentHashMap<>();
+
+	private final Queue<String> outOfRangeDetails = new ConcurrentLinkedQueue<>();
+
 	@Execute
 	public void execute() throws Exception {
+		fallbackCounts.clear();
+		outOfRangeDetails.clear();
 		if (parallelComputation) {
 			this.executeKrigingParallel();
 		} else {
@@ -207,11 +224,6 @@ public abstract class Kriging  {
 		}
 
 	}
-	
-	
-		
-
-	
 
 	/**
 	 * Executes Kriging algorithm.
@@ -249,7 +261,10 @@ public abstract class Kriging  {
 		 */
 		StationsSelection stations = this.createAndConfigureStationSelection();
 		determineVariogram(vp);
-		StationProcessor sp = this.createStationProcessor(stations, variogramParameters);
+		// without a variogram the processor still selects the stations for the
+		// nearest station fallback
+		StationProcessor sp = this.createStationProcessor(stations,
+				variogramParameters != null ? variogramParameters : vp);
 		// If no neighborhood criteria is provided, update without spatial filtering.
 		if (maxdist == 0 && inNumCloserStations == 0) {
 			sp.updateForCoordinate(null, inData, 0, 0);
@@ -258,48 +273,17 @@ public abstract class Kriging  {
 		while (idIterator.hasNext()) {
 			double interpolatedValue = -9999.0;
 			id = idIterator.next();
-			if (variogramParameters != null) {
-				try {
-
-					Coordinate coordinate = pointsToInterpolate.get(id);
-					if (maxdist > 0 || inNumCloserStations > 0) {
-						sp.updateForCoordinate(coordinate, inData, inNumCloserStations, maxdist);
-					}
-					int n1 = sp.getCount();
-					boolean areAllEquals = sp.areAllEquals();
-
-					if (n1 != 0) {
-
-						if (!areAllEquals && n1 > 1) {
-
-							interpolatedValue = interpolateValue(sp, coordinate);
-							// pm.worked(1);
-						} else if (n1 == 1 || areAllEquals) {
-							interpolatedValue = sp.getHResiduals()[0];
-							// pm.message(msg.message("kriging.setequalsvalue"));
-							// pm.beginTask(msg.message("kriging.working"),
-							// pointsToInterpolateId2Coordinates.size());
-							// (SUGGESTION: Clarify purpose of this reset).
-							n1 = 0;
-							// pm.worked(1);
-						}
-
-						// pm.done();
-
-					} else {
-
-						// TODO make this a more informative message or throw an exception if appropriate.
-//						pm.errorMessage("No value for this time step");
-
-						interpolatedValue = inData.values().iterator().next()[0];
-
-					}
-				} catch (Exception e) {
-					pm.errorMessage(e.getMessage());
-
+			try {
+				Coordinate coordinate = pointsToInterpolate.get(id);
+				if (maxdist > 0 || inNumCloserStations > 0) {
+					sp.updateForCoordinate(coordinate, inData, inNumCloserStations, maxdist);
 				}
+				interpolatedValue = interpolateOrFallback(sp, stations, coordinate, id);
+			} catch (Exception e) {
+				// counted, so the caller can log it with the time step
+				fallbackCounts.merge("error, novalue: " + e.getMessage(), 1, Integer::sum);
 			}
-			result[j] = postProcessResult(interpolatedValue);
+			result[j] = interpolatedValue;
 			j++;
 		}
 		storeResult(result, pointsToInterpolate);
@@ -325,65 +309,127 @@ public abstract class Kriging  {
 		// Decide whether to use a shared instance based on the parameters.
 		final boolean useSharedInstance = (maxdist == 0 && inNumCloserStations == 0);
 
+		// without a variogram the processor still selects the stations for the
+		// nearest station fallback
+		final VariogramParameters stationsVp = variogramParameters != null ? variogramParameters : vp;
+
 		indexedEntries.parallelStream().forEach(pair -> {
 			double interpolatedValue = -9999.0;
-			if (variogramParameters != null) {
+			int i = pair.getKey();
+			try {
+				// Each thread creates its own instance of StationsSelection.
+				StationsSelection stations = createAndConfigureStationSelection();
+				StationProcessor sp = new StationProcessor(stations, stationsVp);
+				Coordinate coordinate = pair.getValue().getValue();
 				try {
-					StationsSelection stations = createAndConfigureStationSelection();
-					StationProcessor sp = new StationProcessor(stations, variogramParameters);
-					Coordinate coordinate = pair.getValue().getValue();
-					int i = pair.getKey();
-					// Each thread creates its own instance of StationsSelection.
-					// Variogram parameters might need to be recalculated per thread if mutable.
-					try {
-						if (useSharedInstance) {
-							sp.updateForCoordinate(null, inData, inNumCloserStations, maxdist);
-						} else {
-
-							sp.updateForCoordinate(coordinate, inData, inNumCloserStations, maxdist);
-						}
-					} catch (Exception e) {
-						e.printStackTrace();
-						// pm.errorMessage("Error updating stations for kriging: " + e.getMessage());
-						throw new ModelsRuntimeException("Error updating stations for kriging.",
-								this.getClass().getSimpleName());
-					}
-
-					int n1 = sp.getCount();
-					boolean areAllEquals = sp.areAllEquals();
-
-					if (n1 != 0) {
-						if (!areAllEquals && n1 > 1) {
-							try {
-								interpolatedValue = interpolateValue(sp, coordinate);
-							} catch (MatrixException e) {
-								throw new ModelsRuntimeException("Error solving kriging system.",
-										this.getClass().getSimpleName());
-							}
-						} else if (n1 == 1 || areAllEquals) {
-							interpolatedValue = sp.getHResiduals()[0];
-						} else {
-							// Fallback: inData stores a single double[] value; use its first entry.
-							interpolatedValue = inData.values().iterator().next()[0];
-						}
+					if (useSharedInstance) {
+						sp.updateForCoordinate(null, inData, inNumCloserStations, maxdist);
 					} else {
-						// TODO make this a more informative message or throw an exception if appropriate.
-//						pm.errorMessage("No value for this time step");
-						// inData stores a single double[] value; use its first entry.
-						interpolatedValue = inData.values().iterator().next()[0];
+						sp.updateForCoordinate(coordinate, inData, inNumCloserStations, maxdist);
 					}
-
-					// Post-process and store the result.
-					result[i] = postProcessResult(interpolatedValue);
 				} catch (Exception e) {
-					pm.errorMessage(e.getMessage());
-
+					e.printStackTrace();
+					throw new ModelsRuntimeException("Error updating stations for kriging.",
+							this.getClass().getSimpleName());
 				}
+				interpolatedValue = interpolateOrFallback(sp, stations, coordinate, pair.getValue().getKey());
+			} catch (Exception e) {
+				// counted, so the caller can log it with the time step
+				fallbackCounts.merge("error, novalue: " + e.getMessage(), 1, Integer::sum);
 			}
+			result[i] = interpolatedValue;
 		});
 
 		// Store results after all parallel tasks have completed.
 		storeResult(result, pointsMap);
+	}
+
+	/**
+	 * Kriging value at the coordinate, or the nearest station value (through the
+	 * {@link #valueChecker}) when there is no valid variogram, there are fewer than
+	 * {@link #MIN_STATIONS_FOR_KRIGING} stations or the kriging system cannot be
+	 * solved (e.g. singular matrix). Each fallback is counted by reason in
+	 * {@link #getFallbackCounts()}.
+	 * <p>
+	 * The returned value is already post-processed (inverse log, bound to zero),
+	 * so the validator checks the physical value.
+	 * </p>
+	 */
+	private double interpolateOrFallback(StationProcessor sp, StationsSelection stations, Coordinate coordinate,
+			int pointId) {
+		int n1 = sp.getCount();
+		if (n1 == 0) {
+			// inData stores a single double[] value; use its first entry. It is the
+			// raw (not log) value, so it is not post-processed.
+			return inData.values().iterator().next()[0];
+		}
+		if (n1 == 1 || sp.areAllEquals()) {
+			return postProcessResult(sp.getHStations()[0]);
+		}
+		String reason;
+		if (variogramParameters == null || !variogramParameters.isValid()) {
+			reason = "no valid variogram";
+		} else if (n1 < MIN_STATIONS_FOR_KRIGING) {
+			reason = "only " + n1 + " stations";
+		} else {
+			try {
+				double krigingValue = postProcessResult(interpolateValue(sp, coordinate));
+				double value = validate(krigingValue, stations);
+				if (Double.compare(value, krigingValue) != 0) {
+					outOfRangeDetails.add("point " + pointId + ": kriging=" + krigingValue + " -> " + value
+							+ ", stations(id=value) " + stationValues(stations, n1));
+				}
+				return value;
+			} catch (MatrixException | RuntimeException e) {
+				reason = "kriging system not solved: " + e.getMessage();
+			}
+		}
+		fallbackCounts.merge(reason, 1, Integer::sum);
+		// novalue is never valid, so the validator returns the nearest station value
+		return validate(HMConstants.doubleNovalue, stations);
+	}
+
+	private double validate(double value, StationsSelection stations) {
+		// the station values are in log space when doLogarithmic
+		NearestStationSupplierValue nearestStation = new NearestStationSupplierValue(stations);
+		DoubleSupplierForValidator nearest = () -> postProcessResult(nearestStation.getValue());
+		if (valueChecker == null) {
+			return isNovalue(value) ? nearest.getValue() : value;
+		}
+		// the checker is shared by the parallel tasks, its supplier is per point
+		synchronized (valueChecker) {
+			valueChecker.setDoubleSupplier(nearest);
+			if (!isNovalue(value) && !valueChecker.validate(value)) {
+				fallbackCounts.merge("kriging value out of range", 1, Integer::sum);
+			}
+			return valueChecker.getValidValue(value);
+		}
+	}
+
+	private static String stationValues(StationsSelection stations, int n) {
+		StringBuilder sb = new StringBuilder("[");
+		for (int k = 0; k < n; k++) {
+			sb.append(k == 0 ? "" : ", ").append(stations.idStationInitialSet[k]).append('=')
+					.append(stations.hStationInitialSet[k]);
+		}
+		return sb.append(']').toString();
+	}
+
+	/**
+	 * One line per point whose kriging value was replaced by the validator in the
+	 * last {@link #execute()}: kriging value, replacement and stations used.
+	 */
+	public Collection<String> getOutOfRangeDetails() {
+		return outOfRangeDetails;
+	}
+
+	/**
+	 * Number of interpolated points, per reason, where the nearest station value
+	 * (or novalue, for errors) was used instead of the kriging in the last
+	 * {@link #execute()}.
+	 */
+	public Map<String, Integer> getFallbackCounts() {
+		return fallbackCounts;
 	}
 
 	protected StationProcessor createStationProcessor(StationsSelection stations, VariogramParameters vp) {
@@ -479,8 +525,8 @@ public abstract class Kriging  {
 		} else if (vp.isValid()) {
 			variogramParameters = vp;
 		} else {
+			// counted per point as "no valid variogram"
 			variogramParameters = null;
-			pm.errorMessage("no variogram provided");
 		}
 
 	}

@@ -59,7 +59,7 @@ public class Spherical implements Model {
 			double hr;
 			hr = dist / (range);
 			if (dist < range) {
-				gradient = new double[] { hr * (1.5 - 0.5 * hr * hr), 1.5 * sill * hr / range * (1 - hr * hr), 1.0 };
+				gradient = new double[] { hr * (1.5 - 0.5 * hr * hr), 1.5 * sill * hr / range * ( hr * hr -1), 1.0 };
 			} else if (dist >= range) {
 				gradient = new double[] { 1.0, 0.0, 1.0 };
 			}

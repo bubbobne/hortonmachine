@@ -22,9 +22,6 @@ public class VariogramFitter extends AbstractCurveFitter {
 	private double rms = 0.0;
 	private RealVector residuals;
 	double tol = Math.pow(0.1, 9);
-	double sillMin = 1e-6;
-	double rangeMin = 1e-6;
-	double nuggetMin = 0.0;
 
 	private VariogramFitter() {
 		// make constructor private to prevento inizializzation without the parametric
@@ -61,11 +58,14 @@ public class VariogramFitter extends AbstractCurveFitter {
 			i += 1;
 		}
 
-		double initialSill = 0.9 * Arrays.stream(target).max().getAsDouble();
+		// double initialSill = 0.9 * Arrays.stream(target).max().getAsDouble();
+		double maxGamma = Arrays.stream(target).max().getAsDouble();
+		double sill = 0.9 * maxGamma;
+		double initialSill = sill;
+		// o 0????
+		double initialNugget = 0.01 * initialSill;
 
-		double initialNugget = 0.0;
-
-		double[] semivarianceMinusSill = Arrays.stream(target).map(v -> Math.abs(v - initialSill)).toArray();
+		double[] semivarianceMinusSill = Arrays.stream(target).map(v -> Math.abs(v - sill)).toArray();
 		int index = 0;
 		double min = semivarianceMinusSill[index];
 
@@ -76,6 +76,24 @@ public class VariogramFitter extends AbstractCurveFitter {
 			}
 		}
 		double initialRange = x[index];
+		String type = ((VariogramFunction) myFunction).type;
+
+		double sillMin = 1e-6 * maxGamma;
+		double rangeMin = 1e-6 * maxRange;
+		double nuggetMin = 0.0;
+		if ("exponential".equals(type)) {
+			initialRange = initialRange / 3.0;
+		} else if ("gaussian".equals(type)) {
+			initialRange = initialRange / Math.sqrt(3.0);
+			initialNugget = 0.09 * maxGamma;
+			nuggetMin = 0.02 * maxGamma;
+		} else if ("power".equals(type)) {
+			initialSill = maxGamma / maxRange;
+			sillMin = sillMin / (maxRange * maxRange);
+			initialRange = 1.0;
+			maxRange = 1.99;
+			rangeMin = 1e-6;
+		}
 		final double[] initialGuess = { initialSill, initialRange, initialNugget };
 		// final double[] initialGuess = { 1000.0, 10.0, 0.0000001 };
 		final AbstractCurveFitter.TheoreticalValuesFunction model = new AbstractCurveFitter.TheoreticalValuesFunction(
@@ -84,7 +102,7 @@ public class VariogramFitter extends AbstractCurveFitter {
 				.model(model.getModelFunction(), model.getModelFunctionJacobian()).weight(new DiagonalMatrix(weights))
 				.checker(new EvaluationRmsChecker(tol, tol))
 				.parameterValidator(new KrigingParamValidator(new double[] { sillMin, rangeMin, nuggetMin },
-						new double[] { Double.POSITIVE_INFINITY, maxRange, Double.POSITIVE_INFINITY }))
+						new double[] { 3 * maxGamma, maxRange, maxGamma }))
 				.lazyEvaluation(false).build();
 
 		return problem;

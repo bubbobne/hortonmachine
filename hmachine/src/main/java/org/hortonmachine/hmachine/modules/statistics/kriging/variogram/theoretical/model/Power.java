@@ -39,7 +39,7 @@ public class Power implements Model {
 	public double computeSemivariance() {
 		double result = Double.MAX_VALUE;
 		if (isOk) {
-			result = nug + sill * (Math.pow(dist, 2));
+			result = nug + sill * (Math.pow(dist, range));
 		}
 		if(Double.isInfinite(result)) {
 			return Double.MAX_VALUE;
@@ -52,8 +52,8 @@ public class Power implements Model {
 		// TODO Auto-generated method stub
 		double[] gradient = new double[] { Double.NaN, Double.NaN, Double.NaN };
 
-		if (isOk && !Double.isInfinite(Math.pow(dist, 2))) {
-			gradient = new double[] { Math.pow(dist, range), sill * Math.pow(dist, 2) * Math.log(dist), 1.0 };
+		if (isOk && !Double.isInfinite(Math.pow(dist, range))) {
+			gradient = new double[] { Math.pow(dist, range), sill * Math.pow(dist, range) * Math.log(dist), 1.0 };
 		}
 		return gradient;
 	}

@@ -1,6 +1,7 @@
 package org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoretical;
 
 import java.util.HashMap;
+import java.util.Locale;
 
 import org.hortonmachine.gears.libs.modules.HMConstants;
 
@@ -37,6 +38,13 @@ public class VariogramParameters {
 			this.nugget = nugget;
 			this.range = range;
 			this.sill = sill;
+		}
+
+		public static Builder getBuilderFromHM(HashMap<Integer, double[]> variogramHM) {
+			return new VariogramParameters.Builder(VariogramParameters.getVariogramType(variogramHM.get(5)[0]),
+					variogramHM.get(0)[0], variogramHM.get(2)[0], variogramHM.get(1)[0]).setLocal(variogramHM.get(3)[0])
+					.setTrend(variogramHM.get(4)[0]).setTrendIntercept(variogramHM.get(6)[0])
+					.setTrendSlope(variogramHM.get(7)[0]);
 		}
 
 		public Builder setTrend(boolean isTrend) {
@@ -128,6 +136,34 @@ public class VariogramParameters {
 		return this.trendSlope;
 	}
 
+	/** Distances, in m, at which {@link #toString()} shows the semivariance. */
+	private static final double[] DESCRIPTION_DISTANCES = { 1000, 5000, 10000, 20000, 50000 };
+
+	/**
+	 * Human readable description, with the semivariance at a few distances
+	 * computed by the same function used by the kriging.
+	 */
+	@Override
+	public String toString() {
+		if (!isValid()) {
+			return String.format(Locale.ROOT, "no valid variogram (model %s, nugget %.4g, sill %.4g, range %.4g m)",
+					modelName, nugget, sill, range);
+		}
+		String rangeText = range < 1000 ? String.format(Locale.ROOT, "%.3g m", range)
+				: String.format(Locale.ROOT, "%.3f km", range / 1000);
+		StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "%s, nugget %.4g, sill %.4g, range %s, %s",
+				modelName, nugget, sill, rangeText, isLocal ? "local" : "global"));
+		if (isTrend) {
+			sb.append(String.format(Locale.ROOT, ", trend %.4g + %.4g * z", trendIntercept, trendSlope));
+		}
+		sb.append("; gamma(h):");
+		for (double h : DESCRIPTION_DISTANCES) {
+			sb.append(String.format(Locale.ROOT, " %.0fkm=%.4g", h / 1000,
+					TheoreticalVariogram.calculateVGM(modelName, h, sill, range, nugget)));
+		}
+		return sb.toString();
+	}
+
 	/**
 	 * Converts the variogram parameters into a HashMap.
 	 *
@@ -200,7 +236,7 @@ public class VariogramParameters {
 	 */
 
 	public boolean isValid() {
-		return nugget >= 0 && range >= 0 && sill >= 0 && modelName != null;
+		return nugget >= 0 && range > 0 && sill > 0 && modelName != null;
 	}
 
 }

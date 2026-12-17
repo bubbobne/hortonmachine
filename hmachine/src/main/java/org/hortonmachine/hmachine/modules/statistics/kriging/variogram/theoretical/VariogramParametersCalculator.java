@@ -3,6 +3,7 @@ package org.hortonmachine.hmachine.modules.statistics.kriging.variogram.theoreti
 import java.util.Arrays;
 import java.util.HashMap;
 
+import org.hortonmachine.gears.libs.modules.HMConstants;
 import org.hortonmachine.hmachine.modules.statistics.kriging.Kriging;
 import org.hortonmachine.hmachine.modules.statistics.kriging.primarylocation.ResidualsEvaluator;
 import org.hortonmachine.hmachine.modules.statistics.kriging.primarylocation.StationsSelection;
@@ -63,7 +64,7 @@ public class VariogramParametersCalculator {
 	 * parameters, else return global fallback if available.
 	 */
 	public VariogramParameters execute() {
-		if (!stations.areAllEquals && stations.n1 > 2) {
+		if (!stations.areAllEquals && stations.n1 >= Kriging.MIN_STATIONS_FOR_KRIGING) {
 			int n1 = stations.hStationInitialSet.length - 1;
 			ResidualsEvaluator rEvaluator = new ResidualsEvaluator();
 			rEvaluator.doDetrended = doDetrend;
@@ -80,7 +81,7 @@ public class VariogramParametersCalculator {
 			semivariogramFitter.proces();
 
 			dd = semivariogramFitter.expVar.outDistances;
-			hh = semivariogramFitter.expVar.outDistances;
+			hh = semivariogramFitter.expVar.outExperimentalVariogram;
 			nn = semivariogramFitter.expVar.outNumberPairsPerBin;
 
 			boolean variogramOk = semivariogramFitter.nugget >= 0 && semivariogramFitter.sill > 0
@@ -91,7 +92,8 @@ public class VariogramParametersCalculator {
 			 * OR (detrend enabled AND global detrended valid) -> return local anyway (!)
 			 *
 			 */
-			if (variogramOk || (globalVP == null || !globalVP.isValid()) || (doDetrend && !globalDeTrendedVP.isValid())) {
+			if (variogramOk || (globalVP == null || !globalVP.isValid())
+					|| (doDetrend && !globalDeTrendedVP.isValid())) {
 				VariogramParameters myVariogramParam = new VariogramParameters.Builder(
 						semivariogramFitter.outSemivariogramType, semivariogramFitter.nugget, semivariogramFitter.range,
 						semivariogramFitter.sill).setLocal(true).setTrend(rEvaluator.isPValueOk)
@@ -105,12 +107,15 @@ public class VariogramParametersCalculator {
 				return globalVP;
 			}
 		}
-		if (doDetrend && globalDeTrendedVP.isValid()) {
+		if (doDetrend && globalDeTrendedVP != null && globalDeTrendedVP.isValid()) {
 			return globalDeTrendedVP;
-		} else if (globalVP.isValid()) {
+		} else if (globalVP != null && globalVP.isValid()) {
 			return globalVP;
 		}
-		return null;
+		// too few (or all equal) stations and no global fallback: no variogram, the
+		// kriging uses the nearest station value instead (toHashMap gives novalues)
+		return new VariogramParameters.Builder(null, HMConstants.doubleNovalue, HMConstants.doubleNovalue,
+				HMConstants.doubleNovalue).build();
 	}
 
 	public HashMap<Integer, double[]> getHH() {

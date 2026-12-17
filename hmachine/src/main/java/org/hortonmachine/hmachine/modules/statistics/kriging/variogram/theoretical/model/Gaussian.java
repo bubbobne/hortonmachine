@@ -57,7 +57,7 @@ public class Gaussian implements Model {
 		double[] gradient = new double[] { Double.NaN, Double.NaN, Double.NaN };
 
 		if (isOk) {
-			gradient = new double[] { 1 - Math.exp(-(dist / range)),
+			gradient = new double[] { 1 - Math.exp(-(dist / range)*(dist/range)),
 					-sill * Math.exp(-(dist * dist / (range*range))) * 2 * (dist * dist / (range * range * range)), 1.0 };
 		}
 		return gradient;

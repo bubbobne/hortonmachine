@@ -110,6 +110,9 @@ public class StationsSelection {
 	 * @throws Exception if an error occurs during processing.
 	 */
 	public void execute() throws Exception {
+		// the same instance is executed once per time step: reset the counters
+		n1 = 0;
+		areAllEquals = true;
 
 		// create the arraylist containing the station with the measurements
 		List<Double> xStationList = new ArrayList<>();
@@ -190,7 +193,8 @@ public class StationsSelection {
 
 		if (nStaz != 0) {
 
-			double previousValue = Double.NaN;
+			// compare with the first value (starting from NaN the flag was always false)
+			double previousValue = hStationList.get(0);
 
 			/*
 			 * for each station added to the vector, it checks the coordinate/values and if
@@ -248,7 +252,7 @@ public class StationsSelection {
 
 			// sorts the distances
 			QuickSortAlgorithm t = new QuickSortAlgorithm(pm);
-			if (distanceVector.length > 2) {
+			if (distanceVector.length > 1) {
 				t.sort(distanceVector, pos);
 			}
 			inNumCloserStations = (inNumCloserStations > nStaz) ? nStaz : inNumCloserStations;

@@ -82,14 +82,24 @@ public class SemivariogramParameterFitter {
 				expVar.process();
 
 				Set<Entry<Integer, double[]>> entrySet = expVar.outDistances.entrySet();
+
+				double nTot = 0;
+				for (Entry<Integer, double[]> entry : entrySet) {
+					Integer ID = entry.getKey();
+					nTot = nTot + expVar.outNumberPairsPerBin.get(ID)[0];
+
+				}
 				for (Entry<Integer, double[]> entry : entrySet) {
 					Integer ID = entry.getKey();
 					double x = expVar.outDistances.get(ID)[0];
 					double y = expVar.outExperimentalVariogram.get(ID)[0];
 					double n = expVar.outNumberPairsPerBin.get(ID)[0];
-					if (y != HMConstants.doubleNovalue) {
-						// double w = n/(x*x);
-						double w = 1.0;
+					if (y != HMConstants.doubleNovalue && n > 0) {
+						// this filter the longest distance, not used because we use only d/3
+						// double w = n / (x * x);
+						// double w = 1.0;
+						// try with n
+						double w = n / nTot;
 						WeightedObservedPoint point = new WeightedObservedPoint(w, x, y);
 						points.add(point);
 					}
@@ -114,11 +124,12 @@ public class SemivariogramParameterFitter {
 		} catch (Exception e) {
 			// TODO Auto-generated catch block private final IVariogramFitter
 			// variogramFitter;
-			//System.out.println(e.getMessage());
+			// System.out.println(e.getMessage());
 			isFitGood = false;
 		}
 	}
 
+	// TODO maybe use NRMSE instead of relError
 	private void performEvaluation(String[] variogramType, ArrayList<WeightedObservedPoint> points) {
 		relError = Double.MAX_VALUE;
 		for (int j = 0; j < variogramType.length; j++) {
