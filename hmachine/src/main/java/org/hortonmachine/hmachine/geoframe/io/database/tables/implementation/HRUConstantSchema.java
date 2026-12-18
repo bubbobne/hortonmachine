@@ -26,9 +26,9 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.Mod
  * @see BasinPolygonSchema
  */
 
-public class HRUConstantTable extends SimpleAbstractSchema {
+public class HRUConstantSchema extends SimpleAbstractSchema {
 
-	public HRUConstantTable() {
+	public HRUConstantSchema() {
 		super("hru_constant", HruConstantField.class);
 	}
 

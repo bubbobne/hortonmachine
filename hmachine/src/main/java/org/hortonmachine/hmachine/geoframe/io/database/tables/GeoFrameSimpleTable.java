@@ -2,9 +2,10 @@ package org.hortonmachine.hmachine.geoframe.io.database.tables;
 
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ClaibrationSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ClaibrationParameterSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ComponentSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUConstantTable;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUConstantSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUSimulationParamsSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelComponentSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationSchema;
@@ -42,7 +43,9 @@ public enum GeoFrameSimpleTable {
 	/**
 	 * Prefix used for calibration result tables.
 	 */
-	CALIBRATION(new ClaibrationSchema()),
+	CALIBRATION(new ClaibrationParameterSchema()),
+
+	SIMULATION_PARAMS(new HRUSimulationParamsSchema()),
 
 	/**
 	 * list of all variable
@@ -55,14 +58,14 @@ public enum GeoFrameSimpleTable {
 	 * 
 	 */
 	VARIOGRAM(new VariogramSchema()),
-	
+
 	MODEL(new ModelSchema()),
-	
+
 	COMPONENT(new ComponentSchema()),
-	
+
 	MODEL_COMPONENT(new ModelComponentSchema()),
-	
-	HRU_CONSTANT(new HRUConstantTable());
+
+	HRU_CONSTANT(new HRUConstantSchema());
 
 	private SimpleAbstractSchema tableFields;
 

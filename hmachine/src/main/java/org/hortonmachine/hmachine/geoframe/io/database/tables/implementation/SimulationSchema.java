@@ -22,6 +22,7 @@ public class SimulationSchema extends SimpleAbstractSchema {
 	}
 
 	public enum SimulationField implements TableField {
+		SIMULATION_ID("simulation_id",Integer.class),
 		TS("timestamp", Long.class),
 		BASIN_ID("basin_id", Long.class);
 
