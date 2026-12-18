@@ -1,10 +1,14 @@
 package org.hortonmachine.hmachine.geoframe.io.database.tables;
 
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ClaibrationSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ClaibrationSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ComponentSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUConstantTable;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelComponentSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.TopologySchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariogramSchema;
@@ -50,7 +54,15 @@ public enum GeoFrameSimpleTable {
 	 * Variograms if running kriging.
 	 * 
 	 */
-	VARIOGRAM(new VariogramSchema());
+	VARIOGRAM(new VariogramSchema()),
+	
+	MODEL(new ModelSchema()),
+	
+	COMPONENT(new ComponentSchema()),
+	
+	MODEL_COMPONENT(new ModelComponentSchema()),
+	
+	HRU_CONSTANT(new HRUConstantTable());
 
 	private SimpleAbstractSchema tableFields;
 

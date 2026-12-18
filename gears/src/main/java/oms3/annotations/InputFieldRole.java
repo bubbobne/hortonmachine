@@ -73,15 +73,5 @@ public @interface InputFieldRole {
          */
         CONFIGURATION,
 
-        /**
-         * Data supplied to the component for processing, evaluation
-         * or supporting calculations.
-         *
-         * Examples include observed discharge for model evaluation,
-         * digital elevation models and spatial reference datasets.
-         * 
-         * Maybe used only in objective function????
-         */
-        DATA
     }
 }
