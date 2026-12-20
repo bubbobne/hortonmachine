@@ -20,7 +20,7 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameSimpleTabl
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.TableField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema.BasinDataField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinPolygonSchema.BasinMultiPolygonField;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationSchema.SimulationField;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationResultSchema.SimulationField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema.StationDataField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationSchema;
@@ -172,7 +172,7 @@ public class TableUtils {
 	 */
 	public final static long countActualBasins(ASpatialDb db) throws Exception {
 		return TableUtils.countRecord(db, GeoFrameSimpleTable.TOPOLOGY.tableName(),
-				TopologyField.UPPSTREAM_BASIN.columnName());
+				TopologyField.UPSTREAM_BASIN.columnName());
 	}
 
 	/**

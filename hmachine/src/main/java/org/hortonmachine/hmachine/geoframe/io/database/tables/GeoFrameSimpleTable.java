@@ -2,13 +2,13 @@ package org.hortonmachine.hmachine.geoframe.io.database.tables;
 
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.BasinDataSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ClaibrationParameterSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.CalibrationParameterSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ComponentSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUConstantSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.HRUSimulationParamsSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelComponentSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.ModelSchema;
-import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationSchema;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.SimulationResultSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.StationDataSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.TopologySchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema;
@@ -38,12 +38,12 @@ public enum GeoFrameSimpleTable {
 	/**
 	 * Prefix used for simulation result tables.
 	 */ // station.
-	SIMULATION(new SimulationSchema()),
+	SIMULATION(new SimulationResultSchema()),
 
 	/**
 	 * Prefix used for calibration result tables.
 	 */
-	CALIBRATION(new ClaibrationParameterSchema()),
+	CALIBRATION(new CalibrationParameterSchema()),
 
 	SIMULATION_PARAMS(new HRUSimulationParamsSchema()),
 

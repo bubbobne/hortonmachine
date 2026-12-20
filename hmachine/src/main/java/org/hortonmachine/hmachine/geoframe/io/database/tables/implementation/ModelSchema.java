@@ -29,7 +29,7 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.TableFi
  * @see ComponentSchema
  * @see ModelComponentSchema
  * @see ModelConnectionSchema
- * @see SimulationSchema
+ * @see SimulationResultSchema
  */
 public class ModelSchema extends SimpleAbstractSchema {
 

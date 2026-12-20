@@ -31,7 +31,7 @@ public class TopologyUtilities {
 	public static TopologyNode getRootNodeFromDb(ADb db) throws Exception {
 		QueryResult result = db
 				.getTableRecordsMapFromRawSql("select * from " + GeoFrameSimpleTable.TOPOLOGY.tableName(), -1);
-		int fromIndex = result.names.indexOf(TopologyField.UPPSTREAM_BASIN.columnName());
+		int fromIndex = result.names.indexOf(TopologyField.UPSTREAM_BASIN.columnName());
 		int toIndex = result.names.indexOf(TopologyField.DOWNSTREAM_BASIN.columnName());
 
 		HashMap<Integer, TopologyNode> topologyBasinsMap = new HashMap<>();
@@ -72,7 +72,7 @@ public class TopologyUtilities {
 	public static ArrayList<Integer> getTopologyBasinIdList(ADb db) throws Exception {
 		QueryResult result = db
 				.getTableRecordsMapFromRawSql("select * from " + GeoFrameSimpleTable.TOPOLOGY.tableName(), -1);
-		int fromIndex = result.names.indexOf(TopologyField.UPPSTREAM_BASIN.columnName());
+		int fromIndex = result.names.indexOf(TopologyField.UPSTREAM_BASIN.columnName());
 		int toIndex = result.names.indexOf(TopologyField.DOWNSTREAM_BASIN.columnName());
 
 		Set<Integer> topologyBasinsSet = new HashSet<Integer>();

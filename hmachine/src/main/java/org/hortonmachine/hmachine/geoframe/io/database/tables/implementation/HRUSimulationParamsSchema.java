@@ -36,7 +36,7 @@ public class HRUSimulationParamsSchema extends SimpleAbstractSchema {
 		SIMULATION_ID("simulation_id", Integer.class), //
 		MODEL_COMPONENT_ID("model_component_id", Long.class), //
 		NAME_KEY("name_key", String.class), //
-		value("value", Double.class);
+		VALUE("value", Double.class);
 
 		private final String columnName;
 		private final Class<?> javaType;
@@ -67,10 +67,10 @@ public class HRUSimulationParamsSchema extends SimpleAbstractSchema {
 	protected List<ForeignKey> foreignKeys() {
 		return List.of(
 				new ForeignKey(HRUSimulationParamsField.MODEL_COMPONENT_ID, GeoFrameSimpleTable.MODEL_COMPONENT.name(),
-						ModelComponentField.COMPONENT_ID),
+						ModelComponentField.MODEL_COMPONENT_ID),
 				new ForeignKey(HRUSimulationParamsField.BASIN_ID, GeoFrameGeoTable.BASIN.name(),
-						BasinDataSchema.BasinDataField.BASIN_ID),
+						BasinPolygonSchema.BasinMultiPolygonField.ID),
 				new ForeignKey(HRUSimulationParamsField.SIMULATION_ID, GeoFrameSimpleTable.SIMULATION.name(),
-						SimulationSchema.SimulationField.SIMULATION_ID));
+						SimulationResultSchema.SimulationField.SIMULATION_ID));
 	}
 }

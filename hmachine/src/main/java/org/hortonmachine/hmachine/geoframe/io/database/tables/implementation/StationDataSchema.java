@@ -2,9 +2,12 @@ package org.hortonmachine.hmachine.geoframe.io.database.tables.implementation;
 
 import java.util.List;
 
+import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameGeoTable;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameSimpleTable;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.TableField;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema.ForeignKey;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.TopologySchema.TopologyField;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.implementation.VariableSchema.VarField;
 
 /**
@@ -65,7 +68,9 @@ public class StationDataSchema extends SimpleAbstractSchema {
 
 	@Override
 	protected List<ForeignKey> foreignKeys() {
-		return List
-				.of(new ForeignKey(StationDataField.VAR_ID, GeoFrameSimpleTable.VARIABLE.tableName(), VarField.VAR_ID));
+		return List.of(
+				new ForeignKey(StationDataField.VAR_ID, GeoFrameSimpleTable.VARIABLE.tableName(), VarField.VAR_ID),
+				new ForeignKey(StationDataField.STATION_ID, GeoFrameGeoTable.HYDRO_METEO_STATION.name(),
+						StationSchema.Station.ID));
 	}
 }

@@ -21,9 +21,9 @@ import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.TableFi
  * 
  * @author Daniele Andreis
  */
-public class ClaibrationParameterSchema extends SimpleAbstractSchema {
+public class CalibrationParameterSchema extends SimpleAbstractSchema {
 
-	public ClaibrationParameterSchema() {
+	public CalibrationParameterSchema() {
 		super("calibration_params", CalibrationField.class);
 	}
 

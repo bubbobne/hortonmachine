@@ -2,6 +2,8 @@ package org.hortonmachine.hmachine.geoframe.io.database.tables.implementation;
 
 import java.util.List;
 
+import org.hortonmachine.hmachine.geoframe.io.database.tables.GeoFrameGeoTable;
+import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.GeoframeGeoTableSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.SimpleAbstractSchema;
 import org.hortonmachine.hmachine.geoframe.io.database.tables.definition.TableField;
 
@@ -27,7 +29,7 @@ public class TopologySchema extends SimpleAbstractSchema {
 	}
 
 	public enum TopologyField implements TableField {
-		UPPSTREAM_BASIN("upstream_basin_id", Integer.class), DOWNSTREAM_BASIN("downstream_basin_id", Integer.class);
+		UPSTREAM_BASIN("upstream_basin_id", Integer.class), DOWNSTREAM_BASIN("downstream_basin_id", Integer.class);
 
 		private final String columnName;
 		private final Class<?> javaType;
@@ -49,13 +51,15 @@ public class TopologySchema extends SimpleAbstractSchema {
 
 	@Override
 	protected List<TableField> primaryKey() {
-		// TODO Auto-generated method stub
-		return null;
+		return List.of(TopologyField.UPSTREAM_BASIN, TopologyField.DOWNSTREAM_BASIN);
 	}
 
 	@Override
 	protected List<ForeignKey> foreignKeys() {
-		// TODO Auto-generated method stub
-		return null;
+		return List.of(
+				new ForeignKey(TopologyField.UPSTREAM_BASIN, GeoFrameGeoTable.BASIN.name(),
+						BasinPolygonSchema.BasinMultiPolygonField.ID),
+				new ForeignKey(TopologyField.DOWNSTREAM_BASIN, GeoFrameGeoTable.BASIN.name(),
+						BasinPolygonSchema.BasinMultiPolygonField.ID));
 	}
 }

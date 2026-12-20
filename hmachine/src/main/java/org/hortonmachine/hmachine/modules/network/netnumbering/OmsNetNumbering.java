@@ -391,7 +391,7 @@ public class OmsNetNumbering extends HMModel {
 			db.executeInsertUpdateDeleteSql(createTopologyTable);
 		}
 
-		String insertSql = "INSERT INTO " + topologyTableName + " ( " + TopologyField.UPPSTREAM_BASIN.columnName()
+		String insertSql = "INSERT INTO " + topologyTableName + " ( " + TopologyField.UPSTREAM_BASIN.columnName()
 				+ ", " + TopologyField.DOWNSTREAM_BASIN.columnName()+ " ) " + "VALUES ( ?, ? );";
 		db.executeInsertUpdateDeletePreparedSql(insertSql, new Object[] { rootLink.num, 0 });
 

@@ -196,7 +196,7 @@ public class OmsGeoframeInputsBuilder extends HMModel {
 			if (inGeoframeDb != null) {
 				QueryResult result = inGeoframeDb
 						.getTableRecordsMapFromRawSql("select * from " + GeoFrameSimpleTable.TOPOLOGY.tableName(), -1);
-				int fromIndex = result.names.indexOf(TopologyField.UPPSTREAM_BASIN.columnName());
+				int fromIndex = result.names.indexOf(TopologyField.UPSTREAM_BASIN.columnName());
 				int toIndex = result.names.indexOf(TopologyField.DOWNSTREAM_BASIN.columnName());
 				for (Object[] row : result.data) {
 					int currentBasinId = ((Number) row[fromIndex]).intValue();
@@ -905,7 +905,7 @@ public class OmsGeoframeInputsBuilder extends HMModel {
 		if (!topology.contains(record)) {
 			topology.add(record);
 			String sql = "INSERT INTO " + GeoFrameSimpleTable.TOPOLOGY.name() + " ("
-					+ TopologyField.UPPSTREAM_BASIN.columnName() + ", " + TopologyField.DOWNSTREAM_BASIN.columnName()
+					+ TopologyField.UPSTREAM_BASIN.columnName() + ", " + TopologyField.DOWNSTREAM_BASIN.columnName()
 					+ ") VALUES (" + basin.id + ", " + downid + ")";
 			inGeoframeDb.executeInsertUpdateDeleteSql(sql);
 
@@ -985,7 +985,7 @@ public class OmsGeoframeInputsBuilder extends HMModel {
 		if (inGeoframeDb != null) {
 			QueryResult result = inGeoframeDb
 					.getTableRecordsMapFromRawSql("select * from " + GeoFrameSimpleTable.TOPOLOGY.tableName(), -1);
-			int fromIndex = result.names.indexOf(TopologyField.UPPSTREAM_BASIN.columnName());
+			int fromIndex = result.names.indexOf(TopologyField.UPSTREAM_BASIN.columnName());
 			int toIndex = result.names.indexOf(TopologyField.DOWNSTREAM_BASIN.columnName());
 			for (Object[] row : result.data) {
 				int currentBasinId = ((Number) row[fromIndex]).intValue();
